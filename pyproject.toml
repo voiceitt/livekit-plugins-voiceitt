@@ -1,0 +1,97 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "livekit-plugins-voiceitt"
+dynamic = ["version"]
+description = "Agent Framework plugin for Voiceitt speech-to-text, built for atypical speech."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10.0"
+authors = [{ name = "Voiceitt" }]
+keywords = [
+    "webrtc",
+    "realtime",
+    "audio",
+    "livekit",
+    "voiceitt",
+    "speech-to-text",
+    "stt",
+    "atypical speech",
+    "accessibility",
+]
+classifiers = [
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Topic :: Multimedia :: Sound/Audio",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3 :: Only",
+]
+# Upper bound only in the standalone package: livekit-agents 2.0 is in beta and not tested yet.
+# In livekit/agents, plugins pin the floor only, so drop "<2" when moving the plugin in.
+dependencies = ["livekit-agents>=1.9.2,<2", "voiceitt>=0.1.0,<0.2"]
+
+[project.optional-dependencies]
+# The examples: Silero VAD and the console audio I/O. The voice agent's LLM and TTS come from
+# LiveKit Inference, which is part of livekit-agents.
+examples = ["livekit-agents[silero]>=1.9.2,<2", "python-dotenv>=1.0"]
+
+[project.urls]
+Documentation = "https://docs.livekit.io"
+Website = "https://voiceitt.com/"
+Source = "https://github.com/voiceitt/livekit-plugins-voiceitt"
+
+[tool.hatch.version]
+path = "livekit/plugins/voiceitt/version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["livekit"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/livekit"]
+
+[tool.uv]
+exclude-newer = "7 days"
+# livekit-agents 1.9.2 (2026-12-10) is the version this plugin is built and tested against.
+exclude-newer-package = { livekit-agents = "2026-12-11T00:00:00Z", livekit-plugins-silero = "2026-12-11T00:00:00Z" }
+
+# --- Standalone repository only. In livekit/agents these come from the workspace root. -------
+
+[tool.uv.sources]
+# Until `voiceitt` is on PyPI, use the SDK from the sibling folder.
+voiceitt = { path = "../voiceitt", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=9.0", "pytest-asyncio>=1.0", "ruff>=0.17", "mypy>=1.19"]
+
+# Lint and type rules copied from the livekit/agents root pyproject.toml.
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP", "RUF006", "RUF018"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+known-first-party = ["livekit"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+strict = true
+disallow_any_generics = false
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--import-mode=importlib"]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["plugin(name): provider integration test for `name`"]
