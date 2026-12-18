@@ -56,13 +56,10 @@ include = ["/livekit"]
 [tool.uv]
 exclude-newer = "7 days"
 # livekit-agents 1.9.2 (2026-12-10) is the version this plugin is built and tested against.
-exclude-newer-package = { livekit-agents = "2026-12-11T00:00:00Z", livekit-plugins-silero = "2026-12-11T00:00:00Z" }
+# voiceitt 0.1.0 (2026-12-18) is our own SDK.
+exclude-newer-package = { livekit-agents = "2026-12-11T00:00:00Z", livekit-plugins-silero = "2026-12-11T00:00:00Z", voiceitt = "2026-12-19T00:00:00Z" }
 
 # --- Standalone repository only. In livekit/agents these come from the workspace root. -------
-
-[tool.uv.sources]
-# Until `voiceitt` is on PyPI, use the SDK from the sibling folder.
-voiceitt = { path = "../voiceitt", editable = true }
 
 [dependency-groups]
 dev = ["pytest>=9.0", "pytest-asyncio>=1.0", "ruff>=0.17", "mypy>=1.19"]

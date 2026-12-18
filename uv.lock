@@ -16,6 +16,7 @@ exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
 livekit-agents = "2026-12-11T00:00:00Z"
+voiceitt = "2026-12-19T00:00:00Z"
 livekit-plugins-silero = "2026-12-11T00:00:00Z"
 
 [[package]]
@@ -1765,7 +1766,7 @@ requires-dist = [
     { name = "livekit-agents", specifier = ">=1.9.2,<2" },
     { name = "livekit-agents", extras = ["silero"], marker = "extra == 'examples'", specifier = ">=1.9.2,<2" },
     { name = "python-dotenv", marker = "extra == 'examples'", specifier = ">=1.0" },
-    { name = "voiceitt", editable = "../voiceitt" },
+    { name = "voiceitt", specifier = ">=0.1.0,<0.2" },
 ]
 provides-extras = ["examples"]
 
@@ -3596,24 +3597,15 @@ wheels = [
 
 [[package]]
 name = "voiceitt"
-source = { editable = "../voiceitt" }
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "python-socketio", extra = ["asyncio-client"] },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiohttp", specifier = ">=3.10,<4" },
-    { name = "python-socketio", extras = ["asyncio-client"], specifier = ">=5.13,<6" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mypy", specifier = ">=1.15" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "pytest-asyncio", specifier = ">=0.25" },
-    { name = "ruff", specifier = ">=0.11" },
+sdist = { url = "https://files.pythonhosted.org/packages/1f/91/9032d01c71baf9aeec121a3c221609f20b5157f3e051d5ddd67a7bc1037f/voiceitt-0.1.0.tar.gz", hash = "sha256:11399ccc5036a1d6264122f4e90df414bd799d6a5f0e0f4e46f85cf527cab7f4", size = 37437, upload-time = "2026-12-18T17:30:31.3Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/53/58/556ed904fa0c6fa95c1b38c4270dd83ac7a359884d9396134020d6c6ff4c/voiceitt-0.1.0-py3-none-any.whl", hash = "sha256:ee6dd03465c4b87472983ed4b244e4b98aaa472d86508dacd66e4e87b55b885c", size = 36664, upload-time = "2026-12-18T17:30:30.201Z" },
 ]
 
 [[package]]
