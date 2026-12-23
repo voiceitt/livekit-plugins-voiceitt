@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Mondays 06:00 UTC: also test against the newest livekit-agents release.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --frozen
+      - run: uv run --no-sync ruff check
+      - run: uv run --no-sync ruff format --check
+      - run: uv run --no-sync mypy livekit tests
+      - run: uv run --no-sync pytest
+
+  latest:
+    # The lockfile pins the livekit-agents version we tested. This job upgrades to the newest
+    # 1.x livekit-agents and voiceitt that are at least 7 days old, so breakage shows up here first.
+    name: Test against newest livekit-agents
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - name: Upgrade livekit-agents and voiceitt
+        run: |
+          cutoff=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          uv pip install --no-config --upgrade --exclude-newer "$cutoff" --exclude-newer-package "voiceitt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "livekit-agents<2" "voiceitt<0.2"
+          uv pip show livekit-agents voiceitt | grep -E '^(Name|Version)'
+      - run: uv run --no-sync mypy livekit tests
+      - run: uv run --no-sync pytest
