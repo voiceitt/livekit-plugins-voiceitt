@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows
 - `save_audio` defaults to `False`.
 - Clear, non-retryable errors for missing capacity, the account's stream limit and missing
   credits.
+- `end_input()` waits for the last phrase, including a short word the server has not reported yet
+  and a silence window longer than the default.
 - Examples: `examples/transcriber.py` (Voiceitt keys only) and `examples/voice_agent.py`.
 
 Tested with livekit-agents 1.9.2. Requires `livekit-agents>=1.9.2,<2`: 2.0 is not tested yet.

@@ -61,7 +61,15 @@ SAMPLE_RATE = 16000
 """The only sample rate the Voiceitt API accepts. Other input rates are resampled to it."""
 
 _LANGUAGE = LanguageCode("en")
-_DRAIN_SILENCE = bytes(SAMPLE_RATE * 2)  # 1 s of int16 silence
+_DEFAULT_SILENCE_WINDOW = 0.75
+"""The server's default ``streaming_vad_min_silence_length``, in seconds."""
+_DRAIN_MARGIN = 0.5
+"""Seconds of silence sent after the last audio on top of the silence window."""
+_SPEECH_START_TIMEOUT = 2.0
+"""Seconds to wait, after the last audio, for the server to report speech it has not reported yet.
+
+Measured on the production API: 0.5 to 0.8 s.
+"""
 
 
 @dataclass
@@ -278,6 +286,7 @@ class SpeechStream(stt.SpeechStream):
         self._open_segments: set[SegmentId] = set()
         self._idle = asyncio.Event()
         self._idle.set()
+        self._speaking = asyncio.Event()
         self._last_final: SpeechData | None = None
         self._option_tasks: set[asyncio.Task[None]] = set()
 
@@ -291,6 +300,7 @@ class SpeechStream(stt.SpeechStream):
         self._input_ch.restart_provider_clock()
         self._open_segments.clear()
         self._idle.set()
+        self._speaking.clear()
         self._last_final = None
         drain_started = asyncio.Event()
         try:
@@ -310,17 +320,28 @@ class SpeechStream(stt.SpeechStream):
             await session.aclose()
 
     async def _send_task(self, session: RecognitionSession, drain_started: asyncio.Event) -> None:
+        sent_audio = False
         async for data in self._input_ch:
             # Flush requests are not forwarded: Voiceitt ends segments on server-side silence.
             if isinstance(data, rtc.AudioFrame):
+                sent_audio = True
                 await session.send_audio(
                     data.data.tobytes(), sample_rate=SAMPLE_RATE, channels=data.num_channels
                 )
         drain_started.set()
-        if not self._idle.is_set():
-            # Silence lets the server end the open segment and send its final transcript.
-            await session.send_audio(_DRAIN_SILENCE)
-            await self._idle.wait()
+        if not sent_audio:
+            return
+        # Silence lets the server end the open segment and send its final transcript.
+        window = self._stt._opts.streaming_vad_min_silence_length
+        if window is None:
+            window = _DEFAULT_SILENCE_WINDOW
+        await session.send_audio(bytes(int((window + _DRAIN_MARGIN) * SAMPLE_RATE) * 2))
+        # The server reports speech with a delay, so the last words may not have a segment yet.
+        try:
+            await asyncio.wait_for(self._speaking.wait(), _SPEECH_START_TIMEOUT)
+        except asyncio.TimeoutError:
+            return  # Nothing was said after the last segment.
+        await self._idle.wait()
 
     async def _recv_task(self, session: RecognitionSession) -> None:
         async for event in session.events():
@@ -328,6 +349,7 @@ class SpeechStream(stt.SpeechStream):
                 if not self._open_segments:
                     self._last_final = None
                     self._idle.clear()
+                    self._speaking.set()
                     self._event_ch.send_nowait(
                         stt.SpeechEvent(type=SpeechEventType.START_OF_SPEECH)
                     )
@@ -387,6 +409,7 @@ class SpeechStream(stt.SpeechStream):
                 alternatives=[last_final] if last_final is not None else [],
             )
         )
+        self._speaking.clear()
         self._idle.set()
 
     def _speech_data(self, final: Final) -> SpeechData:

@@ -191,6 +191,59 @@ async def test_end_of_input_waits_for_the_open_segment(
     assert "disconnect_request" in server.last.received
 
 
+async def test_end_of_input_waits_for_speech_the_server_has_not_reported_yet(
+    server: FakeVoiceittServer, make_stt: Callable[..., STT]
+) -> None:
+    # The server reports a short word only after the caller has stopped sending.
+    server.script = (
+        ScriptStep(0.8, "start_of_speech", {"segment_id": 0}),
+        ScriptStep(1.2, "recognition", {"text": "Yes.", "segment_id": 0}),
+    )
+    stream = make_stt().stream()
+    await push(stream, 0.4)
+    stream.end_input()
+    events = await collect(stream, lambda _: False)
+
+    assert transcript_events(events) == [
+        SpeechEventType.START_OF_SPEECH,
+        SpeechEventType.FINAL_TRANSCRIPT,
+        SpeechEventType.END_OF_SPEECH,
+    ]
+
+
+async def test_end_of_input_sends_silence_for_the_whole_silence_window(
+    server: FakeVoiceittServer, make_stt: Callable[..., STT]
+) -> None:
+    server.script = (
+        ScriptStep(0.2, "start_of_speech", {"segment_id": 0}),
+        ScriptStep(0.4 + 2.0, "recognition", {"text": "Last words.", "segment_id": 0}),
+    )
+    stream = make_stt(streaming_vad_min_silence_length=2.0).stream()
+    await push(stream, 0.4)
+    stream.end_input()
+    events = await collect(stream, lambda _: False)
+
+    assert SpeechEventType.FINAL_TRANSCRIPT in transcript_events(events)
+
+
+async def test_end_of_input_without_speech_ends_the_stream(
+    server: FakeVoiceittServer, make_stt: Callable[..., STT]
+) -> None:
+    stream = make_stt().stream()
+    await push(stream, 0.4)
+    stream.end_input()
+    assert transcript_events(await collect(stream, lambda _: False)) == []
+
+
+async def test_end_of_input_without_audio_sends_nothing(
+    server: FakeVoiceittServer, make_stt: Callable[..., STT]
+) -> None:
+    stream = make_stt().stream()
+    stream.end_input()
+    assert transcript_events(await collect(stream, lambda _: False, timeout=1.5)) == []
+    assert server.last.audio_seconds == 0
+
+
 async def test_flush_does_not_end_the_server_stream(
     server: FakeVoiceittServer, make_stt: Callable[..., STT]
 ) -> None:
